@@ -310,8 +310,11 @@
     const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = t; store.set('upsc.theme', t);
   });
+  let armed = 0;
   $('#resetBtn').addEventListener('click', () => {
-    if (!confirm('Clear all your attempts, streak and bookmarks?')) return;
+    const b = $('#resetBtn');
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = 'Reset progress'; }, 4000); b.textContent = 'Click again to clear all'; return; }
+    clearTimeout(armed); armed = 0; b.textContent = 'Reset progress';
     att = {}; bms = {}; streak = 0;
     store.set('upsc.att', att); store.set('upsc.bm', bms); store.set('upsc.streak', 0);
     kpis(); bars(); apply();
