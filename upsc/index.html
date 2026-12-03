@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPSC Prelims PYQ Quiz Dashboard (1995–2026)</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">IAS</div>
+    <div>
+      <h1>UPSC Prelims PYQ Dashboard</h1>
+      <p class="sub">GS Paper-I · 1995–2026 · <span id="totalQ">…</span> questions · infinite practice</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="themeBtn" class="ghost" title="Toggle theme">◐</button>
+    <button id="resetBtn" class="ghost" title="Clear my progress">Reset progress</button>
+  </div>
+</header>
+
+<section class="kpis" aria-label="Your progress">
+  <div class="kpi"><span class="kv" id="kAtt">0</span><span class="kl">Attempted</span></div>
+  <div class="kpi"><span class="kv" id="kAcc">–</span><span class="kl">Accuracy</span></div>
+  <div class="kpi"><span class="kv" id="kScore">0</span><span class="kl">UPSC score (+2 / −0.66)</span></div>
+  <div class="kpi"><span class="kv" id="kStreak">0</span><span class="kl">Current streak</span></div>
+  <div class="kpi"><span class="kv" id="kBm">0</span><span class="kl">Bookmarked</span></div>
+</section>
+
+<section class="subjects" id="subjectBars" aria-label="Subject progress"></section>
+
+<section class="filters" aria-label="Filters">
+  <input id="q" type="search" placeholder="Search questions, e.g. 'Ramsar', 'Article 13', 'Harappan'…">
+  <select id="fSubject"><option value="">All subjects</option></select>
+  <select id="fYearFrom"></select>
+  <select id="fYearTo"></select>
+  <select id="fStatus">
+    <option value="">All questions</option>
+    <option value="new">Not attempted</option>
+    <option value="wrong">Got wrong</option>
+    <option value="right">Got right</option>
+    <option value="bm">Bookmarked</option>
+    <option value="x">With detailed explanation</option>
+    <option value="flag">Disputed keys</option>
+  </select>
+  <select id="fSort">
+    <option value="new">Newest first</option>
+    <option value="old">Oldest first</option>
+    <option value="shuffle">Shuffle</option>
+  </select>
+  <span class="count" id="count"></span>
+</section>
+
+<main id="feed" aria-live="polite"></main>
+<div id="sentinel" class="sentinel">Loading more…</div>
+
+<footer class="foot">
+  <p><b>About the content.</b> The questions are UPSC CSE Prelims GS Paper-I previous-year questions. Answer keys follow the UPSC official keys up to 2024, with coaching consensus for the latest papers (the UPSC releases its official key only after the final result). <b>2026</b> keys are provisional. Disputed items are flagged ⚑.</p>
+  <p>The detailed explanations are original write-ups, cross-checked against government and official sources (PIB, ministries, RBI, NCERT, UNESCO, etc.) and standard references. Every explanation lists its sources. Explanations marked “AI-generated” are produced on demand and must be verified independently.</p>
+</footer>
+
+<template id="cardTpl">
+  <article class="card">
+    <div class="meta"></div>
+    <div class="qtext"></div>
+    <div class="opts"></div>
+    <div class="reveal" hidden></div>
+    <div class="card-actions">
+      <button class="ghost bm" title="Bookmark">☆ Bookmark</button>
+      <button class="ghost show">Show answer &amp; explanation</button>
+    </div>
+  </article>
+</template>
+
+<script src="data/questions.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
