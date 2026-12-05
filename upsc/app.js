@@ -87,6 +87,15 @@
     return html;
   }
   function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const VER = {
+    agree: ['✓ Re-verified', 'Independent blind re-solve matches this key'],
+    confirmed: ['✓ Re-verified', 'A blind re-solve differed; web research against official/coaching keys confirmed this key'],
+    corrected: ['✎ Key corrected', 'The source book key was wrong and has been corrected after web research'],
+    disputed: ['⚑ Disputed', 'Answer keys / experts disagree on this item'],
+    outdated: ['⏳ Facts changed', 'Correct at exam time, but the facts have changed since'],
+    unverified: ['? Not yet verified', 'Could not be independently confirmed yet — treat the key with care']
+  };
+  const isFlag = q => !!q.f || (q.v && ['disputed', 'outdated', 'unverified'].includes(q.v.st));
   function keyStatus(q) {
     if (q.y >= 2026) return 'Provisional key (UPSC official key awaited)';
     if (q.y === 2025) return 'Key: coaching consensus / UPSC official key';
@@ -117,7 +126,8 @@
       if (st === 'right' && !(att[q.id] && att[q.id] === q.a)) return false;
       if (st === 'bm' && !bms[q.id]) return false;
       if (st === 'x' && !q.x) return false;
-      if (st === 'flag' && !q.f) return false;
+      if (st === 'flag' && !isFlag(q)) return false;
+      if (st === 'fix' && !(q.v && (q.v.st === 'corrected' || q.v.was))) return false;
       if (term) {
         const hay = (q.q + ' ' + (q.o || []).join(' ') + ' ' + q.t + ' ' + q.s + ' ' + (q.y || '')).toLowerCase();
         if (!hay.includes(term)) return false;
@@ -157,7 +167,10 @@
     if (q.t) tags.push(`<span class="tag">${esc(q.t)}</span>`);
     tags.push('<span class="tag">Prelims · GS Paper-I</span>');
     if (q.x) tags.push('<span class="tag ex">✔ Detailed explanation</span>');
-    if (q.f) tags.push('<span class="tag fl">⚑ Disputed</span>');
+    const vs = q.v && q.v.st;
+    if (vs === 'corrected') tags.push('<span class="tag fx">✎ Key corrected</span>');
+    else if (vs && vs !== 'agree' && vs !== 'confirmed') tags.push(`<span class="tag fl">${VER[vs][0]}</span>`);
+    else if (q.f) tags.push('<span class="tag fl">⚑ Disputed</span>');
     $('.meta', el).innerHTML = tags.join('');
     $('.qtext', el).innerHTML = `<span class="qno">Q${n}.</span>` + esc(q.q);
     const opts = $('.opts', el);
@@ -207,7 +220,12 @@
       `<dt>Syllabus</dt><dd>${esc(x ? x.s : (SYL[q.s] || q.s))}${!x && q.t ? ' › ' + esc(q.t) : ''}</dd>` +
       `<dt>Mains link</dt><dd>${esc(x ? x.m : (MAINS[q.s] || 'GS papers – see syllabus'))}</dd>` +
       `<dt>Key status</dt><dd>${esc(keyStatus(q))}</dd>` +
+      (q.v ? `<dt>Verification</dt><dd><b>${VER[q.v.st][0]}</b> — ${esc(VER[q.v.st][1])}${q.v.was ? ` (book key was (${esc(q.v.was)}))` : ''}</dd>` : '') +
       '</dl>';
+    if (q.v && q.v.n) {
+      h += `<div class="note vnote"><b>Verification note:</b> ${esc(q.v.n)}${q.v.alt ? ` <b>Alternative answer argued: (${esc(q.v.alt)}).</b>` : ''}` +
+        (q.v.src && q.v.src.length ? '<br><span class="vsrc">Checked against: ' + q.v.src.map((u, i) => { const su = safeUrl(u); return su ? `<a href="${esc(su)}" target="_blank" rel="noopener">${esc(new URL(su).hostname.replace(/^www\./, ''))}</a>` : ''; }).filter(Boolean).join(' · ') + '</span>' : '') + '</div>';
+    }
     if (q.f) h += `<div class="note">⚑ ${esc(q.f)}. Check the UPSC final answer key on upsc.gov.in.</div>`;
     if (x) {
       h += '<div class="expl">' + md(x.b) + '</div>';
@@ -242,7 +260,8 @@
       `UPSC CSE Prelims ${q.y || ''} GS Paper-I | Subject: ${q.s} | Topic: ${q.t || '-'}`,
       'Question:', q.q,
       'Options:', (q.o || []).map((o, k) => `(${'abcd'[k]}) ${o}`).join('\n'),
-      `Answer key: (${q.a})${q.f ? ' — flagged as disputed: ' + q.f : ''}`
+      `Answer key: (${q.a})${q.f ? ' — flagged as disputed: ' + q.f : ''}`,
+      q.v && q.v.st !== 'agree' ? `Verification status: ${VER[q.v.st][0]}${q.v.was ? ' (original book key was (' + q.v.was + '))' : ''}${q.v.n ? ' — ' + q.v.n : ''}` : ''
     ].join('\n');
   }
   const RULES = [
