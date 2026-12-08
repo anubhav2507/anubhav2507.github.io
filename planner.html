@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WorkPlanner – documents to calendar</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--ink:#1d2433;--mute:#6b7487;--line:#e2e5ee;--acc:#3b5bdb;--acc2:#e8edff;--red:#d6336c;--grn:#2b8a3e;--amb:#e67700;}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--ink:#e8ebf2;--mute:#97a0b3;--line:#2c3340;--acc:#7c93ff;--acc2:#262d4a;--red:#ff6b9a;--grn:#69db7c;--amb:#ffa94d;}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+h1{font-size:18px;margin:0}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:0;background:none;color:var(--mute);padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit}
+nav button.on{background:var(--acc2);color:var(--acc);font-weight:600}
+.badge{background:var(--red);color:#fff;border-radius:10px;padding:0 6px;font-size:12px;margin-left:4px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn.sec{background:var(--acc2);color:var(--acc)}
+.btn.del{background:none;color:var(--red);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+input[type=text],input[type=date],input[type=datetime-local],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{font-size:12px;color:var(--mute);display:block;margin-bottom:2px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:30px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--acc);background:var(--acc2)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 150px}
+.row>.fit{flex:0 0 auto}
+.muted{color:var(--mute);font-size:13px}
+.cand{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;display:grid;gap:8px}
+.cand.off{opacity:.55}
+.cand .snip{font-size:12px;color:var(--mute);border-left:3px solid var(--line);padding-left:8px;max-height:3.6em;overflow:hidden}
+.tag{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--acc2);color:var(--acc);margin-right:4px}
+.tag.t{background:#ffe3ec;color:var(--red)}.tag.m{background:#d3f9d8;color:var(--grn)}.tag.p{background:#fff0d6;color:var(--amb)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cal .h{background:var(--card);text-align:center;font-size:12px;color:var(--mute);padding:4px}
+.cal .d{background:var(--card);min-height:92px;padding:3px;cursor:pointer;overflow:hidden}
+.cal .d.o{opacity:.45}.cal .d.today .n{background:var(--acc);color:#fff;border-radius:10px;padding:0 6px}
+.cal .n{font-size:12px;display:inline-block;margin-bottom:2px}
+.chip{display:block;font-size:11px;padding:1px 4px;border-radius:4px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--acc2);color:var(--acc)}
+.chip.Target{background:#ffe3ec;color:var(--red)}.chip.Meeting{background:#d3f9d8;color:var(--grn)}.chip.done{text-decoration:line-through;opacity:.6}
+.calbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}.calbar h2{margin:0;font-size:17px;flex:1}
+.ag{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.ag .when{width:150px;flex:none;font-size:13px}.ag .what{flex:1}.ag.over .when{color:var(--red)}
+#toasts{position:fixed;right:14px;bottom:14px;display:grid;gap:8px;z-index:20;max-width:340px}
+.toast{background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;box-shadow:0 4px 18px #0004}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(520px,94vw);padding:18px}
+dialog::backdrop{background:#0006}
+.sect{display:none}.sect.on{display:block}
+@media(max-width:640px){.cal .d{min-height:62px}.chip{font-size:10px}.ag{flex-direction:column;gap:2px}.ag .when{width:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>📅 WorkPlanner</h1>
+  <nav id="nav">
+    <button data-t="import" class="on">Import<span id="rvBadge" class="badge" hidden></span></button>
+    <button data-t="cal">Calendar</button>
+    <button data-t="agenda">Agenda</button>
+    <button data-t="src">Work log</button>
+    <button data-t="set">Backup &amp; alerts</button>
+  </nav>
+</header>
+<main>
+
+<!-- IMPORT -->
+<section id="s-import" class="sect on">
+  <div class="card">
+    <div class="drop" id="drop">
+      <b>Drop files here or click to choose</b><br>
+      <span class="muted">PDF, Word (.docx), Excel/CSV, PowerPoint (.pptx), text, WhatsApp chat export (.txt or .zip), .ics, HTML, JSON, images (OCR) …</span>
+      <input type="file" id="file" multiple hidden>
+    </div>
+    <p class="muted" id="status"></p>
+  </div>
+  <div class="card">
+    <label>Or paste any text — a WhatsApp message, email, instructions, your day's notes</label>
+    <textarea id="paste" placeholder="e.g. Submit monthly sales report by 15 Jan 5pm. Review meeting next Tuesday 10-11:30am."></textarea>
+    <div class="row" style="margin-top:8px">
+      <div><label>Label (optional)</label><input type="text" id="pasteLabel" placeholder="WhatsApp – Boss"></div>
+      <div class="fit"><button class="btn" id="pasteGo">Read &amp; find targets</button></div>
+    </div>
+  </div>
+  <div class="card" id="reviewCard" hidden>
+    <div class="row">
+      <div><b id="rvTitle"></b><div class="muted">Check, fix and set reminders. Nothing is added to the calendar until you confirm.</div></div>
+      <div class="fit"><button class="btn sec" id="rvAll">Select all</button></div>
+      <div class="fit"><button class="btn sec" id="rvNone">None</button></div>
+      <div class="fit"><label>Reminder for all</label><select id="rvRem"></select></div>
+      <div class="fit"><button class="btn" id="rvAdd">Add selected to calendar</button></div>
+    </div>
+    <div id="rvList"></div>
+  </div>
+</section>
+
+<!-- CALENDAR -->
+<section id="s-cal" class="sect">
+  <div class="card">
+    <div class="calbar">
+      <button class="btn sec" id="prev">‹</button><h2 id="calTitle"></h2>
+      <button class="btn sec" id="todayB">Today</button><button class="btn sec" id="next">›</button>
+      <button class="btn" id="newEv">+ Event</button>
+    </div>
+    <div class="cal" id="calGrid"></div>
+  </div>
+</section>
+
+<!-- AGENDA -->
+<section id="s-agenda" class="sect">
+  <div class="card">
+    <div class="row">
+      <div><label>Show</label><select id="agFilter"><option value="up">Upcoming</option><option value="od">Overdue / not done</option><option value="all">Everything</option></select></div>
+      <div><label>Type</label><select id="agCat"><option value="">All</option><option>Target</option><option>Meeting</option><option>Task</option></select></div>
+    </div>
+    <div id="agList"></div>
+  </div>
+</section>
+
+<!-- WORK LOG -->
+<section id="s-src" class="sect">
+  <div class="card">
+    <input type="text" id="srcQ" placeholder="Search everything you've imported (messages, documents, notes)…">
+    <div id="srcList"></div>
+  </div>
+</section>
+
+<!-- SETTINGS -->
+<section id="s-set" class="sect">
+  <div class="card">
+    <h3 style="margin-top:0">Reminders</h3>
+    <p class="muted">Alerts pop up while this page is open. For alerts when it's closed, export to your phone/Google/Outlook calendar — each event carries its reminder.</p>
+    <div class="row">
+      <div class="fit"><button class="btn" id="notif">Enable browser notifications</button></div>
+      <div class="fit"><button class="btn sec" id="ics">Export calendar (.ics)</button></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Reading dates</h3>
+    <div class="row"><div><label>Numeric dates like 03/04/2026 mean</label>
+      <select id="dfmt"><option value="dmy">Day / Month / Year</option><option value="mdy">Month / Day / Year</option></select></div>
+      <div><label>Default time for "morning" all-day alerts</label><input type="text" id="alertHour" value="09:00"></div></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Backup (all data stays in this browser)</h3>
+    <div class="row">
+      <div class="fit"><button class="btn sec" id="exp">Download backup</button></div>
+      <div class="fit"><button class="btn sec" id="impB">Restore backup</button><input type="file" id="impF" accept=".json" hidden></div>
+      <div class="fit"><button class="btn del" id="wipe">Erase everything</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg"><div id="dlgBody"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="dSave">Save</button><button class="btn sec" id="dDone">Mark done</button><button class="btn del" id="dDel">Delete</button><button class="btn sec" id="dCancel">Close</button></div>
+</dialog>
+<div id="toasts"></div>
+
+<script>
+/* ================= storage ================= */
+const LS = {get:(k,d)=>{try{return JSON.parse(localStorage.getItem('wp.'+k))??d}catch{return d}},
+            set:(k,v)=>{try{localStorage.setItem('wp.'+k,JSON.stringify(v));return true}catch(e){toast('Storage full – export a backup and clear old items');return false}}};
+let events = LS.get('events',[]), sources = LS.get('sources',[]), cfg = LS.get('cfg',{dfmt:'dmy',alertHour:'09:00'});
+const save = ()=>{LS.set('events',events);LS.set('sources',sources);LS.set('cfg',cfg)};
+const $ = s=>document.querySelector(s), uid=()=>Math.random().toString(36).slice(2,10);
+const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad = n=>String(n).padStart(2,'0');
+const fmtL = d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtD = d=>fmtL(d).slice(0,10);
+const toDate = s=>new Date(s);
+const sod = d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;$('#toasts').append(t);setTimeout(()=>t.remove(),7000)}
+
+/* ================= date / time extraction ================= */
+const MON='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const mIdx = s=>['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(s.slice(0,3).toLowerCase());
+const WD=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+const wdIdx = s=>{s=s.toLowerCase();return WD.findIndex(w=>w===s||w.startsWith(s.slice(0,3))&&s.length>=3)};
+const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7};
+function mk(y,m,d){const x=new Date(y,m,d);return x.getFullYear()===y&&x.getMonth()===m&&x.getDate()===d?x:null}
+function yearless(m,d,ref){let x=mk(ref.getFullYear(),m,d);if(x&&x<sod(ref))x=mk(ref.getFullYear()+1,m,d);return x}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+
+function findDates(s,ref){
+  const out=[];const push=(m,date,extra)=>{if(date)out.push({i:m.index,e:m.index+m[0].length,date,text:m[0],...extra})};
+  let m,r;
+  r=/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g;while(m=r.exec(s))push(m,mk(+m[1],m[2]-1,+m[3]));
+  r=/\b(\d{1,2})([\/.\-])(\d{1,2})\2(\d{4}|\d{2})\b/g;
+  while(m=r.exec(s)){let a=+m[1],b=+m[3],y=+m[4];if(y<100)y+=2000;
+    let dmy=cfg.dfmt==='dmy';if(a>12)dmy=true;else if(b>12)dmy=false;
+    push(m,dmy?mk(y,b-1,a):mk(y,a-1,b));}
+  r=new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?(${MON})\\b\\.?(?:,?\\s*(\\d{4}))?`,'gi');
+  while(m=r.exec(s))push(m,m[3]?mk(+m[3],mIdx(m[2]),+m[1]):yearless(mIdx(m[2]),+m[1],ref));
+  r=new RegExp(`\\b(${MON})\\b\\.?\\s*(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)(?:,?\\s*(\\d{4}))?`,'gi');
+  while(m=r.exec(s))push(m,m[3]?mk(+m[3],mIdx(m[1]),+m[2]):yearless(mIdx(m[1]),+m[2],ref));
+  r=/\b(day after tomorrow|today|tonight|tomorrow|tmrw|yesterday)\b/gi;
+  while(m=r.exec(s)){const w=m[1].toLowerCase();push(m,addDays(sod(ref),w==='yesterday'?-1:w==='day after tomorrow'?2:/^to(m|morrow)|tmrw/.test(w)&&w!=='today'&&w!=='tonight'?1:0))}
+  r=/\b(?:(next|this|coming|upcoming)\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday|tues|thurs|thur)\b/gi;
+  while(m=r.exec(s)){let d=(wdIdx(m[2])-ref.getDay()+7)%7;if(m[1]&&m[1].toLowerCase()==='next'&&d===0)d=7;
+    push(m,addDays(sod(ref),d))}
+  r=/\bin\s+(\d+|an?|one|two|three|four|five|six|seven)\s+(day|week|month)s?\b/gi;
+  while(m=r.exec(s)){const n=+m[1]||NUMW[m[1].toLowerCase()],u=m[2].toLowerCase();const b=sod(ref);
+    push(m,u==='day'?addDays(b,n):u==='week'?addDays(b,7*n):mk(b.getFullYear()+(b.getMonth()+n>11?1:0),(b.getMonth()+n)%12,Math.min(b.getDate(),28)))}
+  r=/\b(next week|next month|end of (?:the )?(?:week|month)|eom|eow|eod|cob)\b/gi;
+  while(m=r.exec(s)){const w=m[1].toLowerCase(),b=sod(ref);let d,eod=false;
+    if(w==='next week')d=addDays(b,(8-b.getDay())%7||7);
+    else if(w==='next month')d=mk(b.getFullYear()+(b.getMonth()===11?1:0),(b.getMonth()+1)%12,1);
+    else if(/month|eom/.test(w))d=mk(b.getFullYear(),b.getMonth()+1,0)||new Date(b.getFullYear(),b.getMonth()+1,0);
+    else if(/week|eow/.test(w))d=addDays(b,(5-b.getDay()+7)%7);
+    else{d=b;eod=true}
+    push(m,d,{eod})}
+  out.sort((a,b)=>a.i-b.i||(b.e-b.i)-(a.e-a.i));
+  const res=[];let last=-1;for(const o of out){if(o.i>=last){res.push(o);last=o.e}}
+  return res;
+}
+function to24(h,mer){h=+h;if(mer){mer=mer.toLowerCase();if(mer==='pm'&&h<12)h+=12;if(mer==='am'&&h===12)h=0}return h}
+function findTimes(s){
+  let m;
+  let r=/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|to|till|until)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?!\d)/i;
+  m=r.exec(s);
+  if(m&&(m[3]||m[6]||(m[2]&&m[5]))){
+    let h1=to24(m[1],m[3]||m[6]),h2=to24(m[4],m[6]||m[3]);
+    if(!m[3]&&h1>h2&&h1>=12)h1-=12;
+    if(h1<=23&&h2<=23)return{s:[h1,+(m[2]||0)],e:[h2,+(m[5]||0)],i:m.index,len:m[0].length};
+  }
+  r=/(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;m=r.exec(s);
+  if(m&&+m[1]<=12)return{s:[to24(m[1],m[3]),+(m[2]||0)],i:m.index,len:m[0].length};
+  r=/\b([01]?\d|2[0-3]):([0-5]\d)\b(?!\.\d)/;m=r.exec(s);
+  if(m)return{s:[+m[1],+m[2]],i:m.index,len:m[0].length};
+  if(/\bnoon\b/i.test(s))return{s:[12,0],i:0,len:0};
+  if(/\bmidnight\b/i.test(s))return{s:[23,59],i:0,len:0};
+  return null;
+}
+const KW_T=/\b(deadline|due|targets?|submit|submission|deliver|delivery|complete|completion|finish|by|before|last date|goal|kpi|quota|milestone|handover|hand over|must|need to|needs to|have to|should|renew|pay|payment|file|send|upload|close|closing)\b/i;
+const KW_M=/\b(meeting|meet|call|interview|review|visit|sync|standup|stand-up|training|demo|presentation|webinar|session|inspection|audit|conference|appointment|catch up)\b/i;
+function categorize(t){return KW_M.test(t)&&!/\b(deadline|due)\b/i.test(t)?'Meeting':KW_T.test(t)?'Target':'Task'}
+
+function segments(text){
+  const lines=text.replace(/\r/g,'').split('\n'),segs=[];
+  const wa=/^\u200e?\[?(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}),?\s+(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s?[AaPp]\.?[Mm]\.?)?)\]?\s*(?:[-–]\s*)?([^:]{1,60}?):\s(.*)$/;
+  let cur=null,isWA=0;
+  for(const ln of lines){const m=wa.exec(ln);
+    if(m){isWA++;const dts=findDates(m[1],new Date());const ref=dts[0]?.date||new Date();
+      cur={text:m[4],ref,sender:m[3],wa:true};segs.push(cur)}
+    else if(ln.trim()){const base=cur&&cur.wa?{ref:cur.ref,sender:cur.sender,wa:true}:{ref:new Date()};
+      for(const p of ln.replace(/^\s*[-*•·\d.)]+\s+/,'').split(/(?<=[.!?;])\s+(?=[A-Z0-9])/))if(p.trim().length>3)segs.push({...base,text:p.trim()})}}
+  return segs;
+}
+function extract(text,srcName){
+  const out=[],seen=new Set(),today=sod(new Date());
+  for(const sg of segments(text)){
+    const ds=findDates(sg.text,sg.ref);if(!ds.length)continue;
+    const tm=findTimes(sg.text),cat=categorize(sg.text);
+    let items=[];
+    const between=ds.length>1?sg.text.slice(ds[0].e,ds[1].i):'';
+    if(ds.length>1&&/^\s*(to|till|until|through|thru|-|–|—|and)\s*$/i.test(between)&&!/^and$/i.test(between.trim()))items=[{a:ds[0],b:ds[1]}];
+    else items=ds.map(d=>({a:d}));
+    for(const it of items){
+      const d1=it.a.date,d2=it.b?it.b.date:d1;
+      let start,end,allDay=false;
+      if(it.a.eod&&!tm){start=new Date(d1);start.setHours(17,0);end=start}
+      else if(tm&&!it.b){start=new Date(d1);start.setHours(tm.s[0],tm.s[1]);
+        if(tm.e){end=new Date(d1);end.setHours(tm.e[0],tm.e[1])}
+        else end=cat==='Target'?new Date(start):new Date(start.getTime()+(cat==='Meeting'?60:30)*6e4)}
+      else{start=new Date(d1);end=new Date(d2);allDay=true}
+      if(end<start)end=new Date(start);
+      let title=sg.text.replace(/\s+/g,' ').trim();if(title.length>130)title=title.slice(0,127)+'…';
+      const key=title+fmtL(start);if(seen.has(key))continue;seen.add(key);
+      out.push({id:uid(),title,start:fmtL(start),end:fmtL(end),allDay,cat,
+        rem:allDay?(cat==='Target'?1440:0):(cat==='Meeting'?30:cat==='Target'?60:15),
+        notes:(sg.sender?`From ${sg.sender}. `:'')+`Source: ${srcName}\n${sg.text}`,
+        snippet:sg.text,on:end>=today});
+    }
+  }
+  return out;
+}
+function parseICS(txt){
+  const out=[];txt=txt.replace(/\r?\n[ \t]/g,'');
+  for(const blk of txt.split('BEGIN:VEVENT').slice(1)){
+    const g=k=>{const m=new RegExp('^'+k+'[^:\\n]*:(.*)$','mi').exec(blk);return m?m[1].trim().replace(/\\n/g,' ').replace(/\\,/g,',').replace(/\\;/g,';'):''};
+    const p=v=>{const m=/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/.exec(v);return m?{d:new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)),allDay:!m[4]}:null};
+    const s=p(g('DTSTART'));if(!s)continue;let e=p(g('DTEND'));
+    let end=e?e.d:s.d;if(s.allDay&&e)end=addDays(end,-1);
+    out.push({id:uid(),title:g('SUMMARY')||'(no title)',start:fmtL(s.d),end:fmtL(end<s.d?s.d:end),allDay:s.allDay,cat:categorize(g('SUMMARY')),rem:s.allDay?0:15,notes:g('DESCRIPTION'),snippet:g('SUMMARY'),on:true});
+  }
+  return out;
+}
+
+/* ================= file reading ================= */
+const loaded={};
+function loadScript(u){return loaded[u]||(loaded[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('Could not load reader library (offline?)'));document.head.append(s)}))}
+const CDN={pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',mammoth:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
+  xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',ocr:'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'};
+async function readFile(f){
+  const n=f.name.toLowerCase(),ext=n.split('.').pop();
+  if(ext==='pdf'){await loadScript(CDN.pdf);pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let t='';
+    for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();
+      let line='';for(const it of c.items){line+=it.str;line+=it.hasEOL?'\n':' '}t+=line+'\n'}
+    if(t.trim().length<20)t+=' (No text layer found – scanned PDF? Export pages as images to OCR.)';return t}
+  if(ext==='docx'){await loadScript(CDN.mammoth);return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+  if(['xlsx','xls','xlsm','ods'].includes(ext)){await loadScript(CDN.xlsx);const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});
+    return wb.SheetNames.map(s=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,raw:false,defval:''});
+      const hdr=rows[0]||[];return `# Sheet ${s}\n`+rows.slice(1).map(r=>r.map((v,i)=>v!==''?(hdr[i]?hdr[i]+': ':'')+v:'').filter(Boolean).join(' | ')).join('\n')}).join('\n')}
+  if(ext==='csv'||ext==='tsv'){const t=await f.text();const rows=t.split(/\r?\n/);const sep=ext==='tsv'?'\t':',';const h=(rows[0]||'').split(sep);
+    return rows.slice(1).map(r=>r.split(sep).map((v,i)=>v.trim()?(h[i]?h[i].trim()+': ':'')+v.trim():'').filter(Boolean).join(' | ')).join('\n')}
+  if(ext==='pptx'){await loadScript(CDN.zip);const z=await JSZip.loadAsync(await f.arrayBuffer());let t='';
+    const names=Object.keys(z.files).filter(x=>/ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(x)).sort();
+    for(const x of names){const xml=await z.files[x].async('string');t+=(xml.match(/<a:t>[^<]*<\/a:t>/g)||[]).map(s=>s.replace(/<[^>]+>/g,'')).join(' ')+'\n'}return t}
+  if(ext==='zip'){await loadScript(CDN.zip);const z=await JSZip.loadAsync(await f.arrayBuffer());let t='';
+    for(const x of Object.keys(z.files).filter(k=>/\.(txt|md|csv)$/i.test(k)&&!z.files[k].dir))t+=await z.files[x].async('string')+'\n';return t}
+  if(/^(png|jpe?g|webp|bmp|gif)$/.test(ext)){await loadScript(CDN.ocr);status('Running OCR on '+f.name+' (first time downloads language data)…');
+    const r=await Tesseract.recognize(f,'eng');return r.data.text}
+  if(ext==='html'||ext==='htm'){return new DOMParser().parseFromString(await f.text(),'text/html').body.innerText}
+  return await f.text();
+}
+
+/* ================= import flow ================= */
+let pending=[];
+const status=m=>$('#status').textContent=m;
+async function ingest(name,text,type){
+  text=(text||'').trim();
+  if(!text){toast(`Nothing readable in ${name}`);return}
+  const src={id:uid(),name,type,added:fmtL(new Date()),text:text.slice(0,300000)};
+  sources.unshift(src);
+  const cands=type==='ics'?parseICS(text):extract(text,name);
+  cands.forEach(c=>c.src=src.id);
+  pending.push(...cands);save();renderReview();
+  toast(`${name}: ${cands.length} date${cands.length===1?'':'s'} found`);
+}
+async function handleFiles(list){
+  for(const f of list){
+    try{status('Reading '+f.name+'…');
+      const ext=f.name.split('.').pop().toLowerCase();
+      await ingest(f.name,await readFile(f),ext==='ics'?'ics':ext);
+    }catch(e){console.error(e);toast(f.name+': '+e.message)}
+  }
+  status('Done. Review the suggestions below, then add them to the calendar.');renderSources();
+}
+const drop=$('#drop'),fileIn=$('#file');
+drop.onclick=()=>fileIn.click();fileIn.onchange=()=>{handleFiles([...fileIn.files]);fileIn.value=''};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');handleFiles([...e.dataTransfer.files])};
+$('#pasteGo').onclick=async()=>{const t=$('#paste').value;if(!t.trim())return;
+  await ingest($('#pasteLabel').value.trim()||'Pasted text '+fmtL(new Date()).replace('T',' '),t,'text');
+  $('#paste').value='';renderSources()};
+
+const REMS=[[-1,'No reminder'],[0,'At the time'],[10,'10 min before'],[30,'30 min before'],[60,'1 hour before'],[180,'3 hours before'],[1440,'1 day before'],[2880,'2 days before'],[10080,'1 week before']];
+const remOpts=v=>REMS.map(([k,l])=>`<option value="${k}"${+v===k?' selected':''}>${l}</option>`).join('');
+$('#rvRem').innerHTML='<option value="">— keep each —</option>'+remOpts(-2);
+$('#rvRem').onchange=e=>{if(e.target.value==='')return;pending.forEach(c=>c.rem=+e.target.value);renderReview()};
+
+function editor(c,p){ // shared field markup
+  const dt=c.allDay?'date':'datetime-local',cut=c.allDay?10:16;
+  return `<div><label>Title / target</label><input type="text" data-f="title" value="${esc(c.title)}"></div>
+  <div class="row">
+    <div><label>Starts</label><input type="${dt}" data-f="start" value="${c.start.slice(0,cut)}"></div>
+    <div><label>Ends</label><input type="${dt}" data-f="end" value="${c.end.slice(0,cut)}"></div>
+    <div class="fit"><label>All day</label><input type="checkbox" data-f="allDay" ${c.allDay?'checked':''}></div>
+  </div>
+  <div class="row">
+    <div><label>Type</label><select data-f="cat">${['Target','Meeting','Task'].map(x=>`<option${c.cat===x?' selected':''}>${x}</option>`).join('')}</select></div>
+    <div><label>Reminder</label><select data-f="rem">${remOpts(c.rem)}</select></div>
+  </div>`;
+}
+function bindEditor(root,c,rerender){
+  root.querySelectorAll('[data-f]').forEach(el=>el.onchange=()=>{
+    const f=el.dataset.f;
+    if(f==='allDay'){c.allDay=el.checked;c.start=c.start.slice(0,10)+(c.allDay?'T00:00':'T09:00');c.end=c.end.slice(0,10)+(c.allDay?'T00:00':'T10:00');rerender();return}
+    if(f==='start'||f==='end'){let v=el.value;if(!v)return;if(c.allDay)v+='T00:00';c[f]=v;
+      if(f==='start'&&c.end<c.start){c.end=c.start;rerender()}if(f==='end'&&c.end<c.start){c.start=c.end;rerender()}return}
+    c[f]=f==='rem'?+el.value:el.value});
+}
+function renderReview(){
+  const on=pending.length>0;$('#reviewCard').hidden=!on;
+  $('#rvTitle').textContent=`${pending.length} possible target${pending.length===1?'':'s'} / dates found`;
+  const b=$('#rvBadge');b.hidden=!on;b.textContent=pending.length;
+  const L=$('#rvList');L.innerHTML='';
+  pending.forEach(c=>{
+    const d=document.createElement('div');d.className='cand'+(c.on?'':' off');
+    d.innerHTML=`<label style="display:flex;gap:6px;align-items:center;color:var(--ink);font-size:14px"><input type="checkbox" ${c.on?'checked':''}> Add this <span class="tag ${c.cat[0].toLowerCase()}">${c.cat}</span>${c.on?'':'<span class="muted">(date is in the past – off by default)</span>'}</label>
+      ${editor(c)}<div class="snip">${esc(c.snippet)}</div>`;
+    d.querySelector('input[type=checkbox]').onchange=e=>{c.on=e.target.checked;d.classList.toggle('off',!c.on)};
+    bindEditor(d,c,renderReview);L.append(d)});
+}
+$('#rvAll').onclick=()=>{pending.forEach(c=>c.on=true);renderReview()};
+$('#rvNone').onclick=()=>{pending.forEach(c=>c.on=false);renderReview()};
+$('#rvAdd').onclick=()=>{const add=pending.filter(c=>c.on);
+  add.forEach(c=>{const{on,snippet,...e}=c;e.done=false;e.fired=false;events.push(e)});
+  pending=[];save();renderReview();renderAll();toast(`${add.length} added to calendar`);show('cal')};
+
+/* ================= calendar ================= */
+let view=sod(new Date());view.setDate(1);
+const evDays=e=>{const a=sod(toDate(e.start)),b=sod(toDate(e.end));return[a,b]};
+function renderCal(){
+  $('#calTitle').textContent=view.toLocaleString(undefined,{month:'long',year:'numeric'});
+  const g=$('#calGrid');g.innerHTML='';
+  ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(x=>g.insertAdjacentHTML('beforeend',`<div class="h">${x}</div>`));
+  const first=addDays(view,-view.getDay()),today=fmtD(new Date());
+  for(let i=0;i<42;i++){const day=addDays(first,i),ds=fmtD(day);
+    const evs=events.filter(e=>{const[a,b]=evDays(e);return a<=day&&day<=b}).sort((x,y)=>x.start.localeCompare(y.start));
+    const el=document.createElement('div');el.className='d'+(day.getMonth()!==view.getMonth()?' o':'')+(ds===today?' today':'');
+    el.innerHTML=`<span class="n">${day.getDate()}</span>`+evs.slice(0,3).map(e=>`<span class="chip ${e.cat}${e.done?' done':''}" data-id="${e.id}">${e.allDay?'':e.start.slice(11,16)+' '}${esc(e.title)}</span>`).join('')+(evs.length>3?`<span class="muted">+${evs.length-3} more</span>`:'');
+    el.onclick=ev=>{const c=ev.target.closest('.chip');if(c)openDlg(events.find(x=>x.id===c.dataset.id));else openDlg(blank(ds))};
+    g.append(el)}
+}
+$('#prev').onclick=()=>{view.setMonth(view.getMonth()-1);renderCal()};
+$('#next').onclick=()=>{view.setMonth(view.getMonth()+1);renderCal()};
+$('#todayB').onclick=()=>{view=sod(new Date());view.setDate(1);renderCal()};
+$('#newEv').onclick=()=>openDlg(blank(fmtD(new Date())));
+const blank=ds=>({id:uid(),title:'',start:ds+'T09:00',end:ds+'T10:00',allDay:false,cat:'Task',rem:30,notes:'',done:false,fired:false,_new:true});
+
+/* ================= agenda ================= */
+function fmtRange(e){const a=toDate(e.start),b=toDate(e.end),o={weekday:'short',day:'numeric',month:'short'},t={hour:'2-digit',minute:'2-digit'};
+  const A=a.toLocaleDateString(undefined,o);
+  if(e.allDay)return fmtD(a)===fmtD(b)?A+' · all day':`${A} → ${b.toLocaleDateString(undefined,o)}`;
+  if(fmtD(a)===fmtD(b))return `${A}<br>${a.toLocaleTimeString([],t)}${e.end>e.start?' – '+b.toLocaleTimeString([],t):''}`;
+  return `${A} ${a.toLocaleTimeString([],t)}<br>→ ${b.toLocaleDateString(undefined,o)} ${b.toLocaleTimeString([],t)}`}
+const remText=e=>e.rem<0?'no reminder':(REMS.find(r=>r[0]===e.rem)||[0,e.rem+' min before'])[1];
+function renderAgenda(){
+  const f=$('#agFilter').value,c=$('#agCat').value,now=new Date();
+  let l=events.filter(e=>(!c||e.cat===c)&&(f==='all'||(f==='up'?!e.done&&toDate(e.end)>=sod(now):!e.done&&toDate(e.end)<now))).sort((a,b)=>a.start.localeCompare(b.start));
+  $('#agList').innerHTML=l.length?l.map(e=>`<div class="ag${!e.done&&toDate(e.end)<now?' over':''}" data-id="${e.id}"><div class="when">${fmtRange(e)}</div>
+    <div class="what"><span class="tag ${e.cat[0].toLowerCase()}">${e.cat}</span><b style="${e.done?'text-decoration:line-through':''}">${esc(e.title)}</b><div class="muted">🔔 ${remText(e)}</div></div>
+    <button class="btn sec fit" data-done="${e.id}">${e.done?'Undo':'✓ Done'}</button></div>`).join(''):'<p class="muted">Nothing here.</p>';
+}
+$('#agFilter').onchange=$('#agCat').onchange=renderAgenda;
+$('#agList').onclick=e=>{const d=e.target.closest('[data-done]');
+  if(d){const x=events.find(v=>v.id===d.dataset.done);x.done=!x.done;save();renderAll();return}
+  const r=e.target.closest('.ag');if(r)openDlg(events.find(v=>v.id===r.dataset.id))};
+
+/* ================= dialog ================= */
+let cur=null;
+function openDlg(e){cur=JSON.parse(JSON.stringify(e));drawDlg();$('#dlg').showModal()}
+function drawDlg(){$('#dlgBody').innerHTML=editor(cur)+`<div style="margin-top:8px"><label>Notes</label><textarea data-n>${esc(cur.notes)}</textarea></div>`;
+  bindEditor($('#dlgBody'),cur,drawDlg);$('#dlgBody [data-n]').onchange=e=>cur.notes=e.target.value;
+  $('#dDel').hidden=$('#dDone').hidden=!!cur._new}
+$('#dSave').onclick=()=>{if(!cur.title.trim()){toast('Add a title');return}
+  const i=events.findIndex(x=>x.id===cur.id);delete cur._new;cur.fired=false;if(i<0)events.push(cur);else events[i]=cur;
+  save();renderAll();$('#dlg').close()};
+$('#dDel').onclick=()=>{if(!confirm('Delete this event?'))return;events=events.filter(x=>x.id!==cur.id);save();renderAll();$('#dlg').close()};
+$('#dDone').onclick=()=>{const x=events.find(v=>v.id===cur.id);x.done=!x.done;save();renderAll();$('#dlg').close()};
+$('#dCancel').onclick=()=>$('#dlg').close();
+
+/* ================= work log ================= */
+function renderSources(){
+  const q=$('#srcQ').value.trim().toLowerCase();
+  const l=sources.filter(s=>!q||s.name.toLowerCase().includes(q)||s.text.toLowerCase().includes(q));
+  $('#srcList').innerHTML=l.length?l.map(s=>{
+    const n=events.filter(e=>e.src===s.id).length;let ex=s.text.slice(0,240);
+    if(q){const i=s.text.toLowerCase().indexOf(q);if(i>=0)ex=(i>60?'…':'')+s.text.slice(Math.max(0,i-60),i+180)}
+    return `<div class="ag"><div class="when"><b>${esc(s.name)}</b><br><span class="muted">${s.added.replace('T',' ')} · ${n} on calendar</span></div>
+    <div class="what muted" style="white-space:pre-wrap">${esc(ex)}</div>
+    <div><button class="btn sec" data-re="${s.id}">Re-scan</button> <button class="btn del" data-rm="${s.id}">Delete</button></div></div>`}).join(''):'<p class="muted">No documents or messages saved yet. Everything you import is kept here so you can search it later.</p>';
+}
+$('#srcQ').oninput=renderSources;
+$('#srcList').onclick=e=>{const re=e.target.dataset.re,rm=e.target.dataset.rm;
+  if(re){const s=sources.find(x=>x.id===re);const c=(s.type==='ics'?parseICS(s.text):extract(s.text,s.name));c.forEach(x=>x.src=s.id);
+    const have=new Set(events.map(x=>x.title+x.start));pending.push(...c.filter(x=>!have.has(x.title+x.start)));renderReview();show('import');toast(c.length+' found')}
+  if(rm&&confirm('Delete this item?'+(events.some(x=>x.src===rm)?' Its calendar events stay unless you delete them.':''))){sources=sources.filter(x=>x.id!==rm);save();renderSources()}};
+
+/* ================= reminders ================= */
+function alertAt(e){const s=toDate(e.start);if(e.allDay){const[h,m]=(cfg.alertHour||'09:00').split(':');s.setHours(+h||9,+m||0)}return new Date(s.getTime()-e.rem*6e4)}
+function checkAlerts(){
+  if(!events.length)return;const now=new Date();let ch=false;
+  for(const e of events){if(e.done||e.fired||e.rem<0)continue;const a=alertAt(e);
+    if(now>=a&&now-a<7*864e5){e.fired=true;ch=true;
+      const when=e.allDay?'due '+toDate(e.start).toLocaleDateString():toDate(e.start).toLocaleString();
+      const late=now-a>10*6e4?' (missed alert)':'';
+      toast(`🔔 ${e.title} — ${when}${late}`);
+      if('Notification' in window&&Notification.permission==='granted')new Notification(e.title,{body:when+late,tag:e.id})}}
+  if(ch){save();renderAgenda()}
+}
+setInterval(checkAlerts,20000);
+$('#notif').onclick=async()=>{if(!('Notification' in window)){toast('Not supported in this browser');return}
+  const p=await Notification.requestPermission();toast(p==='granted'?'Notifications on':'Notifications blocked – change in browser settings')};
+
+/* ================= export / backup ================= */
+const ics=s=>String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+const icsT=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+const icsD=d=>icsT(d).slice(0,8);
+function download(name,mime,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+$('#ics').onclick=()=>{
+  let o='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//WorkPlanner//EN\r\nCALSCALE:GREGORIAN\r\n';
+  for(const e of events){const s=toDate(e.start),en=toDate(e.end);
+    o+=`BEGIN:VEVENT\r\nUID:${e.id}@workplanner\r\nDTSTAMP:${icsT(new Date())}\r\nSUMMARY:${ics(e.title)}\r\nCATEGORIES:${e.cat}\r\nDESCRIPTION:${ics(e.notes)}\r\n`;
+    o+=e.allDay?`DTSTART;VALUE=DATE:${icsD(s)}\r\nDTEND;VALUE=DATE:${icsD(addDays(en,1))}\r\n`:`DTSTART:${icsT(s)}\r\nDTEND:${icsT(en)}\r\n`;
+    if(e.rem>=0){const[hh,mm]=(cfg.alertHour||'09:00').split(':');const mins=e.allDay?e.rem-((+hh||9)*60+(+mm||0)):e.rem;
+      o+=`BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${ics(e.title)}\r\nTRIGGER:${mins>=0?'-':''}PT${Math.abs(mins)}M\r\nEND:VALARM\r\n`}
+    o+='END:VEVENT\r\n'}
+  download('workplanner.ics','text/calendar',o+'END:VCALENDAR\r\n')};
+$('#exp').onclick=()=>download('workplanner-backup.json','application/json',JSON.stringify({events,sources,cfg}));
+$('#impB').onclick=()=>$('#impF').click();
+$('#impF').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());events=d.events||[];sources=d.sources||[];cfg=d.cfg||cfg;save();renderAll();toast('Restored')}catch{toast('Not a valid backup file')}};
+$('#wipe').onclick=()=>{if(confirm('Erase all events and saved documents from this browser?')){events=[];sources=[];pending=[];save();renderAll();renderReview()}};
+$('#dfmt').value=cfg.dfmt;$('#alertHour').value=cfg.alertHour;
+$('#dfmt').onchange=e=>{cfg.dfmt=e.target.value;save()};$('#alertHour').onchange=e=>{cfg.alertHour=e.target.value;save()};
+
+/* ================= nav ================= */
+function show(t){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('.sect').forEach(s=>s.classList.toggle('on',s.id==='s-'+t));renderAll()}
+$('#nav').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
+function renderAll(){renderCal();renderAgenda();renderSources()}
+renderAll();checkAlerts();
+</script>
+</body>
+</html>
